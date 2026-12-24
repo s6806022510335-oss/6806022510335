@@ -22,26 +22,83 @@
 //      แล้วแสดงฟอร์มด้วย {open && <AddForm ... />}
 //   3. หลังเรียนช่วง F: ย้าย useEffect จากข้อ 1 ไปไว้ที่ src/hooks/useDocumentTitle.ts
 
+import { useState } from "react";
+import { AddForm } from "./components/AddForm";
 import { EquipmentList } from "./components/EquipmentList";
-import { loadItems } from "./data/store";
-import { listAvailable } from "./domain/borrowRules";
-import { useState } from 'react';
+import { saveItems, loadItems } from "./data/store";
+import { addItem, borrowItem, listAvailable, removeItem, returnItem } from "./domain/borrowRules";
+import { useDocumentTitle } from "./hooks/useDocumentTitle";
 import type { Equipment } from "./types";
-// ผู้ยืมของแอปนี้ ลบ // ข้างหน้าเมื่อเริ่ม CP2
-// const USER_ID = "ก้อง";
+
+const USER_ID = "ก้อง";
 
 export default function App() {
-  const [items] = useState<Equipment[]>(loadItems);
+  const [items, setItems] = useState<Equipment[]>(loadItems);
+  const [message, setMessage] = useState("");
+  const [open, setOpen] = useState(true);
   const availableCount = listAvailable(items).length;
+
+  useDocumentTitle(`ว่าง ${availableCount} ชิ้น`);
+
+  function handleBorrow(id: number): void {
+    try {
+      const nextItems = borrowItem(items, id, USER_ID);
+      setItems(nextItems);
+      saveItems(nextItems);
+      setMessage("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  function handleReturn(id: number): void {
+    try {
+      const nextItems = returnItem(items, id);
+      setItems(nextItems);
+      saveItems(nextItems);
+      setMessage("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  function handleRemove(id: number): void {
+    const nextItems = removeItem(items, id);
+    setItems(nextItems);
+    saveItems(nextItems);
+    setMessage("");
+  }
+
+  function handleAdd(name: string): boolean {
+    try {
+      const nextItems = addItem(items, name);
+      setItems(nextItems);
+      saveItems(nextItems);
+      setMessage("");
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  }
 
   return (
     <main>
-      
       <h1>ระบบยืม-คืนอุปกรณ์</h1>
       <p>
         มีอุปกรณ์ {items.length} รายการ · ว่าง {availableCount}
       </p>
-      <EquipmentList items={items} />
+      {message !== "" && <p role="alert">{message}</p>}
+      <button type="button" onClick={() => setOpen(!open)}>
+        {open ? "ซ่อนฟอร์ม" : "เปิดฟอร์ม"}
+      </button>
+      {open && <AddForm onAdd={handleAdd} />}
+      <EquipmentList
+        items={items}
+        onBorrow={handleBorrow}
+        onReturn={handleReturn}
+        onRemove={handleRemove}
+      />
     </main>
   );
 }
